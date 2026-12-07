@@ -1,0 +1,48 @@
+name: backend
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/backend.yml", ".github/workflows/docker-publish.yml", ".github/workflows/deploy.yml"]
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/backend.yml", ".github/workflows/docker-publish.yml", ".github/workflows/deploy.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip pipenv
+          pipenv sync --dev --python "$(which python)"
+      - name: Lint with pylint
+        run: pipenv run pylint app tests
+      - name: Check formatting with black
+        run: pipenv run black --check --diff .
+      - name: Test with coverage
+        run: pipenv run pytest
+
+  docker:
+    needs: test
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/docker-publish.yml
+    with:
+      context: backend
+      image: popcorn-backend
+    secrets: inherit
+
+  deploy:
+    needs: docker
+    uses: ./.github/workflows/deploy.yml
+    with:
+      service: backend
+    secrets: inherit
