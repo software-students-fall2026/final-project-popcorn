@@ -1,0 +1,20 @@
+[[source]]
+url = "https://pypi.org/simple"
+verify_ssl = true
+name = "pypi"
+
+[packages]
+flask = "*"
+gunicorn = "*"
+python-dotenv = "*"
+requests = "*"
+
+[dev-packages]
+pytest = "*"
+pytest-flask = "*"
+pytest-cov = "*"
+pylint = "*"
+black = "*"
+
+[requires]
+python_version = "3.14"

@@ -1,0 +1,46 @@
+name: deploy
+
+# Reusable workflow: pulls the latest image for one service onto the
+# Digital Ocean droplet and restarts it with docker compose.
+on:
+  workflow_call:
+    inputs:
+      service:
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-droplet
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Copy docker-compose.yml to droplet
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.DO_HOST }}
+          username: ${{ secrets.DO_USER }}
+          key: ${{ secrets.DO_SSH_KEY }}
+          source: docker-compose.yml
+          target: ~/popcorn
+      - name: Pull and restart service
+        uses: appleboy/ssh-action@v1
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          SERVICE: ${{ inputs.service }}
+        with:
+          host: ${{ secrets.DO_HOST }}
+          username: ${{ secrets.DO_USER }}
+          key: ${{ secrets.DO_SSH_KEY }}
+          envs: DOCKERHUB_USERNAME,SERVICE
+          script: |
+            set -e
+            cd ~/popcorn
+            export DOCKERHUB_USERNAME
+            docker compose pull "$SERVICE"
+            docker compose up -d --no-build "$SERVICE"
+            docker image prune -f
