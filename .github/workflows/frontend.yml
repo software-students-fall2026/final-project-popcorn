@@ -3,10 +3,10 @@ name: frontend
 on:
   pull_request:
     branches: [main]
-    paths: ["frontend/**", "docker-compose.yml", ".github/workflows/frontend.yml", ".github/workflows/docker-publish.yml", ".github/workflows/deploy.yml"]
+    paths: ["frontend/**", ".github/workflows/frontend.yml", ".github/workflows/docker-publish.yml", ".github/workflows/deploy.yml"]
   push:
     branches: [main]
-    paths: ["frontend/**", "docker-compose.yml", ".github/workflows/frontend.yml", ".github/workflows/docker-publish.yml", ".github/workflows/deploy.yml"]
+    paths: ["frontend/**", ".github/workflows/frontend.yml", ".github/workflows/docker-publish.yml", ".github/workflows/deploy.yml"]
 
 jobs:
   test:
