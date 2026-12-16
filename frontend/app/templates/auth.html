@@ -1,47 +1,38 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Popcorn</title>
-    <style>
-        body { font-family: Arial, sans-serif; max-width: 300px; margin: 60px auto; padding: 12px; }
-        input { display: block; margin: 5px 0 15px; padding: 6px; }
-        button { padding: 5px 12px; }
-    </style>
-</head>
-<body>
-    <h1>Popcorn</h1>
+{% extends "base.html" %}
+{% block title %}{{ title }} · Popcorn{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+{% endblock %}
+
+{% block content %}
+<section class="auth">
+    <h1>{{ title }}</h1>
 
     {% if error %}
-        <p role="alert" style="color: red">{{ error }}</p>
+        <p class="error" role="alert">{{ error }}</p>
     {% endif %}
 
-    {% if page in ["account", "logout"] %}
-        {% if username %}<p>Hi, {{ username }}!</p>{% endif %}
-        <form method="post" action="/logout">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button>Log out</button>
-        </form>
-    {% else %}
-        {% set title = "Sign up" if page == "register" else "Log in" %}
-        <h2>{{ title }}</h2>
-
-        <form method="post">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <label>Username <input name="username" required></label>
-            <label>Password <input type="password" name="password" required></label>
-            {% if page == "register" %}
-                <p>Use 3–32 letters, numbers or underscores for your username and 8–128 characters for your password.</p>
-            {% endif %}
-            <button>{{ title }}</button>
-        </form>
-
+    <form method="post">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <label>Username
+            <input name="username" value="{{ username }}" autocomplete="username" required>
+        </label>
+        <label>Password
+            <input type="password" name="password"
+                   autocomplete="{{ 'new-password' if page == 'register' else 'current-password' }}" required>
+        </label>
         {% if page == "register" %}
-            <p>Already have an account? <a href="/login">Log in</a></p>
-        {% else %}
-            <p>No account? <a href="/register">Sign up</a></p>
+            <p class="hint">Use 3–32 letters, numbers or underscores for your username and 8–128 characters for your password.</p>
         {% endif %}
+        <button type="submit">{{ title }}</button>
+    </form>
+
+    {% if page == "register" %}
+        <p>Already have an account? <a href="{{ url_for('auth.login', next=next_url) }}">Log in</a></p>
+    {% else %}
+        <p>No account? <a href="{{ url_for('auth.register', next=next_url) }}">Sign up</a></p>
     {% endif %}
-</body>
-</html>
+</section>
+{% endblock %}

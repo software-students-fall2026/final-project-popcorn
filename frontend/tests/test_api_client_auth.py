@@ -91,3 +91,60 @@ def test_remove_watched_deletes(app, backend):
         "DELETE",
         f"{app.config['BACKEND_URL']}/profile/watched/348",
     )
+
+
+def test_authenticate_posts_credentials(app, monkeypatch):
+    """authenticate sends the username and password to the backend."""
+    response = fake_response(201, {"token": "tok"})
+    fake_post = Mock(return_value=response)
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    with app.app_context():
+        assert api_client.authenticate("register", "fan", "pw") == {"token": "tok"}
+
+    assert fake_post.call_args.args[0] == f"{app.config['BACKEND_URL']}/auth/register"
+    assert fake_post.call_args.kwargs["json"] == {"username": "fan", "password": "pw"}
+
+
+def test_authenticate_rejection_keeps_backend_message(app, monkeypatch):
+    """Rejected credentials raise BackendError with the backend's message."""
+    response = fake_response(401, {"error": "Invalid username or password"})
+    monkeypatch.setattr(requests, "post", Mock(return_value=response))
+
+    with app.app_context(), pytest.raises(api_client.BackendError) as caught:
+        api_client.authenticate("login", "fan", "wrong")
+
+    assert caught.value.status_code == 401
+    assert caught.value.message == "Invalid username or password"
+
+
+def test_authenticate_network_error(app, monkeypatch):
+    """Connection failures become BackendError without a status."""
+    monkeypatch.setattr(
+        requests, "post", Mock(side_effect=requests.ConnectionError("down"))
+    )
+
+    with app.app_context(), pytest.raises(api_client.BackendError) as caught:
+        api_client.authenticate("login", "fan", "pw")
+
+    assert caught.value.status_code is None
+
+
+def test_authenticate_rejects_unknown_action(app):
+    """Only login and register are allowed."""
+    with app.app_context(), pytest.raises(ValueError):
+        api_client.authenticate("delete", "fan", "pw")
+
+
+def test_logout_posts_with_token(app, backend):
+    """logout POSTs to the backend with the user's token."""
+    backend.return_value = fake_response(204)
+    with app.test_request_context():
+        auth_state.sign_in("tok", "fan")
+        api_client.logout()
+
+    assert backend.call_args.args == (
+        "POST",
+        f"{app.config['BACKEND_URL']}/auth/logout",
+    )
+    assert backend.call_args.kwargs["headers"]["Authorization"] == "Bearer tok"
