@@ -5,6 +5,7 @@
 <h1>Tonight you're watching…</h1>
 
 {% with movie=result.winner %}{% include "_movie_card.html" %}{% endwith %}
+{% with movie=result.winner %}{% include "_watched_button.html" %}{% endwith %}
 
 {% set people = "person" if result.total_participants == 1 else "people" %}
 <p class="result-votes">Picked by {{ host_name }}.</p>
