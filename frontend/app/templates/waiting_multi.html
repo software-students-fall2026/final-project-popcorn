@@ -1,10 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Waiting · {{ room.room_name }} · Popcorn{% endblock %}
  
-{% block styles %}
-  {# Reload every 3 seconds so progress updates and the page moves on. #}
-  <meta http-equiv="refresh" content="3">
-{% endblock %}
  
 {% block content %}
 <h1>{{ room.room_name }}</h1>
@@ -20,7 +16,7 @@
  
 <ul class="progress-list">
   {% for player in players %}
-    <li>
+    <li data-player-id="{{ player.id }}">
       <span class="player-name">
         {{ player.name }}{% if player.is_you %} (you){% endif %}{% if player.is_host %} · host{% endif %}
       </span>
@@ -29,9 +25,11 @@
       {% else %}
         <progress value="{{ player.rounds_completed }}" max="{{ total_rounds }}"
                   aria-label="{{ player.name }}'s progress"></progress>
-        <span class="player-status">{{ player.rounds_completed }} of {{ total_rounds }} rounds</span>
+        <span class="player-status"><span class="player-rounds">{{ player.rounds_completed }}</span> of {{ total_rounds }} rounds</span>
       {% endif %}
     </li>
   {% endfor %}
 </ul>
+{# Progress updates in place; the page reloads only when someone finishes. #}
+{% include "_live_updates.html" %}
 {% endblock %}

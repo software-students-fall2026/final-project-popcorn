@@ -273,7 +273,8 @@ def test_host_lobby_shows_link_players_and_start(client, room_code):
     assert b"Copy link" in response.data
     assert b"Alex (host)" in response.data
     assert b"Start game" in response.data
-    assert b'http-equiv="refresh"' in response.data
+    assert b'/status"' in response.data
+    assert b'http-equiv="refresh"' not in response.data
 
 
 def test_lobby_unknown_code_is_404(client):
@@ -445,8 +446,9 @@ def test_waiting_shows_everyones_progress(client, playing_room):
     assert b"Alex (you) \xc2\xb7 host" in response.data
     assert b"Done \xe2\x9c\x93" in response.data
     assert b'<progress value="12" max="20"' in response.data
-    assert b"12 of 20 rounds" in response.data
-    assert b'http-equiv="refresh"' in response.data
+    assert b'<span class="player-rounds">12</span> of 20 rounds' in response.data
+    assert b'/status"' in response.data
+    assert b'http-equiv="refresh"' not in response.data
 
 
 def test_waiting_for_someone_still_playing(guest, playing_room):
@@ -478,7 +480,7 @@ def test_waiting_without_progress_fields(client, guest, room_code):
     guest.post(f"/multi/{room_code}/join", data={"name": "Sam"})
     client.post(f"/multi/{room_code}/start")
     response = client.get(f"/multi/{room_code}/waiting")
-    assert b"0 of 20 rounds" in response.data
+    assert b'<span class="player-rounds">0</span> of 20 rounds' in response.data
     assert b"Waiting on 2 more people" in response.data
 
 
@@ -486,7 +488,7 @@ def test_waiting_progress_never_goes_past_total(client, playing_room):
     """A bad round count from the backend can't overflow the bar."""
     playing_room["participants"][1]["rounds_completed"] = 99
     response = client.get(f"/multi/{playing_room['join_code']}/waiting")
-    assert b"20 of 20 rounds" in response.data
+    assert b'<span class="player-rounds">20</span> of 20 rounds' in response.data
 
 
 def test_waiting_before_start_goes_to_lobby(client, room_code):
@@ -530,7 +532,7 @@ def test_host_sees_shortlist_with_pick_buttons(client, selecting_room):
     assert b"1 vote: Priya" in page
     assert b"Pick Shrek" in page
     assert b'value="346648"' in page
-    assert b'http-equiv="refresh"' not in page
+    assert b'/status"' not in page
 
 
 def test_movie_without_poster_or_rating(client, selecting_room):
@@ -546,7 +548,8 @@ def test_guest_waits_for_host_to_pick(guest, selecting_room):
     assert b"Alex is choosing the movie" in response.data
     assert b"Paddington 2" in response.data
     assert b"Pick Shrek" not in response.data
-    assert b'http-equiv="refresh"' in response.data
+    assert b'/status"' in response.data
+    assert b'http-equiv="refresh"' not in response.data
 
 
 def test_host_picks_and_goes_to_result(client, selecting_room, rooms):
