@@ -9,15 +9,19 @@ Flow:
     /multi/<code>/waiting after 20 rounds: who's done and who's still playing
     /multi/<code>/pick    everyone's winners; the host picks one, guests wait
     /multi/<code>/result  the movie the host picked
+    /multi/<code>/status  small JSON the waiting pages poll for changes
 
 Each browser remembers which player it is in the Flask session cookie:
 its participant id under ``players[<join code>]`` and its secret player key
 under ``player_keys[<join code>]``.
 """
 
+import hashlib
+
 from flask import (
     Blueprint,
     abort,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -80,6 +84,20 @@ def _host_name(room):
         if player["is_host"]:
             return player["name"]
     return "The host"
+
+
+@bp.app_template_global()
+def room_version(room):
+    """A short fingerprint that changes when a waiting page needs a reload.
+
+    It covers the room's status and who is in it and finished, but not
+    round-by-round progress, which the waiting page updates in place.
+    """
+    players = sorted(
+        (player["id"], player["name"], bool(player.get("finished")))
+        for player in room["participants"]
+    )
+    return hashlib.sha256(repr((room["status"], players)).encode()).hexdigest()[:16]
 
 
 def _get_room_or_404(join_code):
@@ -271,6 +289,7 @@ def waiting(join_code):
     total_rounds = room.get("total_rounds", DEFAULT_TOTAL_ROUNDS)
     players = [
         {
+            "id": player["id"],
             "name": player["name"],
             "is_host": player["is_host"],
             "is_you": player["id"] == participant_id,
@@ -340,4 +359,22 @@ def result(join_code):
         room=room,
         host_name=_host_name(room),
         result=api_client.get_final_result(room["join_code"]),
+    )
+
+
+@bp.get("/<join_code>/status")
+def status(join_code):
+    """What the lobby, waiting and pick pages poll instead of reloading."""
+    room = _get_room_or_404(join_code)
+    return jsonify(
+        status=room["status"],
+        version=room_version(room),
+        players=[
+            {
+                "id": player["id"],
+                "rounds_completed": player.get("rounds_completed", 0),
+                "finished": player.get("finished", False),
+            }
+            for player in room["participants"]
+        ],
     )

@@ -1,13 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ room.room_name }} · Popcorn{% endblock %}
  
-{% block styles %}
-  {% if room.status == "lobby" %}
-    {# Reload every 3 seconds so new players and the game start show up. #}
-    <meta http-equiv="refresh" content="3">
-  {% endif %}
-{% endblock %}
- 
 {% block content %}
 <h1>{{ room.room_name }}</h1>
  
@@ -54,4 +47,8 @@
     });
   }
 </script>
+{% if room.status == "lobby" %}
+  {# New players and the game start show up without reloading every few seconds. #}
+  {% include "_live_updates.html" %}
+{% endif %}
 {% endblock %}

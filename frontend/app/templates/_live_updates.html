@@ -1,0 +1,38 @@
+{#
+    Keeps a waiting page current without reloading it every few seconds.
+    Every 3 seconds it asks /multi/<code>/status what changed:
+      - the room's version changed (someone joined or finished, the game
+        started, the host picked): reload, and the route moves people on
+      - only round counts changed: update progress bars in place
+    Use with: {% include "_live_updates.html" %}  (needs ``room``)
+#}
+<script>
+  (() => {
+    const statusUrl = "{{ url_for('multi.status', join_code=room.join_code) }}";
+    const version = "{{ room_version(room) }}";
+
+    async function check() {
+      try {
+        const response = await fetch(statusUrl, { cache: "no-store" });
+        if (!response.ok) return;
+        const room = await response.json();
+        if (room.version !== version) {
+          window.location.reload();
+          return;
+        }
+        for (const player of room.players) {
+          const row = document.querySelector(`[data-player-id="${player.id}"]`);
+          if (!row) continue;
+          const bar = row.querySelector("progress");
+          const label = row.querySelector(".player-rounds");
+          if (bar) bar.value = player.rounds_completed;
+          if (label) label.textContent = player.rounds_completed;
+        }
+      } catch {
+        // Network hiccup: try again on the next tick.
+      }
+    }
+
+    setInterval(check, 3000);
+  })();
+</script>

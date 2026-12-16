@@ -1,13 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Pick the movie · {{ room.room_name }} · Popcorn{% endblock %}
 
-{% block styles %}
-    {% if not is_host %}
-        {# Guests reload every 3 seconds and move on once the host picks. #}
-            <meta http-equiv="refresh" content="3">
-    {% endif %}
-{% endblock %}
-
 {% block content %}
 <h1>{{ room.room_name }}</h1>
 
@@ -40,4 +33,8 @@
         </li>
   {% endfor %}
 </ul>
+{% if not is_host %}
+    {# Guests move on to the result once the host picks. #}
+    {% include "_live_updates.html" %}
+{% endif %}
 {% endblock %}
