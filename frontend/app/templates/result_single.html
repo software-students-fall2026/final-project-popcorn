@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Tonight's movie · Popcorn{% endblock %}
+
+{% block content %}
+<h1>Tonight you're watching…</h1>
+
+{% with movie=result.winner %}{% include "_movie_card.html" %}{% endwith %}
+
+<p class="result-votes">It won after {{ result.rounds_completed }} rounds.</p>
+<p class="result-votes">You chose from {{ result.movies_considered }} movies.</p>
+
+<p>
+  <a href="{{ url_for('single.start') }}">Play again</a>
+  ·
+  <a href="/">Home</a>
+</p>
+{% endblock %}

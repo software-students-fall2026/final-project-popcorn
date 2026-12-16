@@ -41,7 +41,12 @@ GAME = {
 FINISHED = {
     "session_id": "abc123",
     "completed": True,
-    "result": {"winner": {"tmdb_id": 1, "title": "Movie 1"}},
+    "result": {
+        "winner": {"tmdb_id": 1, "title": "Movie 1"},
+        "rounds_completed": 20,
+        "movies_considered": 21,
+        "eliminated_ids": [],
+    },
 }
 
 
@@ -226,3 +231,22 @@ def test_unfinished_game_result_goes_to_play(client):
     response = client.get("/single/result/abc123")
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/single/play/abc123")
+
+
+def test_result_page_shows_winner(client, monkeypatch):
+    """a finished game shows the winning movie and how it got there"""
+    monkeypatch.setattr(api_client, "get_single_session", lambda session_id: FINISHED)
+    response = client.get("/single/result/abc123")
+    assert response.status_code == 200
+    assert b"Movie 1" in response.data
+    assert b"20 rounds" in response.data
+    assert b"21 movies" in response.data
+    assert b'href="/single/start"' in response.data
+
+
+@pytest.mark.usefixtures("game_ok")
+def test_play_form_posts_pick_and_round(client):
+    """the vote form sends the field names the route reads"""
+    response = client.get("/single/play/abc123")
+    assert b'name="movie_id"' in response.data
+    assert b'name="round"' in response.data
