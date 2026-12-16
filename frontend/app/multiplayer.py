@@ -5,6 +5,7 @@ Flow:
     /multi/<code>         lobby: share link, who's joined, host's Start button
     /multi/<code>/join    friends open the shared link and enter their name
     /multi/<code>/start   host presses Start (form post, no page of its own)
+    /multi/<code>/play    this-or-that: 20 rounds of picking between two movies
     /multi/<code>/waiting after 20 rounds: who's done and who's still playing
     /multi/<code>/pick    everyone's winners; the host picks one, guests wait
     /multi/<code>/result  the movie the host picked
@@ -66,7 +67,7 @@ def _redirect_for_status(room):
     """Send someone to the page that matches where the room is now."""
     page = {
         "lobby": "multi.lobby",
-        "playing": "multi.waiting",
+        "playing": "multi.play",
         "selecting": "multi.pick",
         "done": "multi.result",
     }[room["status"]]
@@ -138,6 +139,8 @@ def lobby(join_code):
     participant_id = _current_player(room["join_code"])
     if participant_id is None:
         return redirect(url_for("multi.join", join_code=room["join_code"]))
+    if room["status"] != "lobby":
+        return _redirect_for_status(room)
 
     return render_template(
         "lobby_multi.html",
@@ -193,7 +196,62 @@ def start_game(join_code):
         pass  # Already started (e.g. a double-click); the lobby shows that.
     except api_client.RoomError:
         abort(403)  # This browser's key is missing or wasn't accepted
-    return redirect(url_for("multi.lobby", join_code=room["join_code"]))
+    return redirect(url_for("multi.play", join_code=room["join_code"]))
+
+
+def _record_pick(join_code, player_key):
+    """Send the pick from the form. Returns ``(next_url, error_message)``."""
+    try:
+        _, next_matchup = api_client.vote(
+            join_code,
+            player_key,
+            request.form.get("movie_id", type=int),
+            request.form.get("round", type=int),
+        )
+    except api_client.RoomClosed:
+        # That round was already counted (e.g. a double-click): just show
+        # whatever round they're really on now.
+        return url_for("multi.play", join_code=join_code), None
+    except api_client.RoomError as room_error:
+        return None, room_error.message or TRY_AGAIN
+    if next_matchup["completed"]:
+        return url_for("multi.waiting", join_code=join_code), None
+    return url_for("multi.play", join_code=join_code), None
+
+
+@bp.route("/<join_code>/play", methods=["GET", "POST"])
+def play(join_code):
+    """This-or-that: show this player's two movies and record their pick.
+
+    After their last round, players go to the waiting page.
+    """
+    room = _get_room_or_404(join_code)
+    if _current_player(room["join_code"]) is None:
+        return redirect(url_for("multi.join", join_code=room["join_code"]))
+    if room["status"] != "playing":
+        return _redirect_for_status(room)
+
+    player_key = _player_key(room["join_code"])
+    error = None
+    if request.method == "POST":
+        next_url, error = _record_pick(room["join_code"], player_key)
+        if error is None:
+            return redirect(next_url)
+
+    try:
+        matchup = api_client.get_matchup(room["join_code"], player_key)
+    except api_client.RoomError:
+        abort(403)  # This browser's key is missing or wasn't accepted
+    if matchup["completed"]:
+        return redirect(url_for("multi.waiting", join_code=room["join_code"]))
+
+    return render_template(
+        "this_or_that.html",
+        heading=room["room_name"],
+        matchup=matchup,
+        vote_url=url_for("multi.play", join_code=room["join_code"]),
+        error=error,
+    )
 
 
 @bp.get("/<join_code>/waiting")

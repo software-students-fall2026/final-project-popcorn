@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{#
+  This-or-that: two movies, pick one. Shared by multiplayer and singleplayer.
+
+  A route renders it with:
+    heading   text above the round counter (e.g. the room name)
+    matchup   the backend's matchup: round, total_rounds, movies (two movies)
+    vote_url  where the pick is sent (POST with movie_id and round)
+    error     optional message to show above the movies
+
+  Sending the round number with each pick lets the backend ignore a
+  double-click instead of counting it as the next round's pick too.
+#}
+{% block title %}Round {{ matchup.round }} · Popcorn{% endblock %}
+
+{% block content %}
+<h1>{{ heading }}</h1>
+
+<p class="round-counter">Round {{ matchup.round }} of {{ matchup.total_rounds }}</p>
+<progress value="{{ matchup.round - 1 }}" max="{{ matchup.total_rounds }}"
+          aria-label="Round {{ matchup.round }} of {{ matchup.total_rounds }}"></progress>
+
+<h2>Which would you rather watch?</h2>
+
+{% if error %}
+  <p class="error" role="alert">{{ error }}</p>
+{% endif %}
+
+<div class="matchup">
+  {% for movie in matchup.movies %}
+    <form method="post" action="{{ vote_url }}" class="choice">
+      <input type="hidden" name="movie_id" value="{{ movie.tmdb_id }}">
+      <input type="hidden" name="round" value="{{ matchup.round }}">
+      {% include "_movie_card.html" %}
+      <button type="submit">Pick {{ movie.title }}</button>
+    </form>
+    {% if loop.first %}<p class="matchup-or" aria-hidden="true">or</p>{% endif %}
+  {% endfor %}
+</div>
+
+<script>
+  // After one pick, turn off both buttons so a fast second click
+  // can't be sent while the next round loads.
+  document.querySelectorAll("form.choice").forEach((form) => {
+    form.addEventListener("submit", () => {
+      document.querySelectorAll("form.choice button").forEach((button) => {
+        button.disabled = true;
+      });
+    });
+  });
+</script>
+{% endblock %}
