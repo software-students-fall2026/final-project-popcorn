@@ -653,6 +653,16 @@ def test_result_shows_the_final_movie(client, selecting_room):
     assert b"/multi/start" in page
 
 
+def test_result_has_watched_button_for_signed_in_users(client, selecting_room):
+    """Signed-in players can mark the group's movie as watched."""
+    code = selecting_room["join_code"]
+    client.post(f"/multi/{code}/pick", data={"movie_id": "346648"})
+    with client.session_transaction() as session:
+        session["token"], session["username"] = "tok", "alex"
+    page = client.get(f"/multi/{code}/result").data
+    assert b'action="/profile/watched/346648"' in page
+
+
 def test_result_works_for_anyone_with_the_link(app, selecting_room, client):
     """Even someone who didn't play can see the final movie."""
     code = selecting_room["join_code"]

@@ -5,6 +5,7 @@
 <h1>Tonight you're watching…</h1>
 
 {% with movie=result.winner %}{% include "_movie_card.html" %}{% endwith %}
+{% with movie=result.winner %}{% include "_watched_button.html" %}{% endwith %}
 
 <p class="result-votes">It won after {{ result.rounds_completed }} rounds.</p>
 <p class="result-votes">You chose from {{ result.movies_considered }} movies.</p>

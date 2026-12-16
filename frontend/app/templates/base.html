@@ -10,7 +10,7 @@
   </head>
   <body>
     <nav>
-      <a href="/">Home</a>
+      <a href="/"><span class="brand">🍿 Popcorn</span></a>
       <a href="/profile" class="nav-profile">Profile</a>
       {% if current_username %}
         <span class="nav-user">{{ current_username }}</span>
@@ -23,7 +23,12 @@
         <a href="/register?next={{ request.path }}">Sign up</a>
       {% endif %}
     </nav>
-    <main>{% block content %}{% endblock %}</main>
+    <main>
+      {% for category, message in get_flashed_messages(with_categories=true) %}
+        <p class="flash {{ 'flash-error' if category == 'error' else '' }}" role="status">{{ message }}</p>
+      {% endfor %}
+      {% block content %}{% endblock %}
+    </main>
     {# Required by TMDB's API terms of use. #}
     <footer class="tmdb-credit">
       <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">

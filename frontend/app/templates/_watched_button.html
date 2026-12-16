@@ -1,0 +1,19 @@
+{#
+    "Mark as watched" for one movie. Signed-in users get a button that saves
+    it to their profile (so it's never suggested again); guests get a login
+    link that brings them back here. Use with:
+      {% with movie=some_movie %}{% include "_watched_button.html" %}{% endwith %}
+#}
+<div class="watched-action">
+{% if current_username %}
+    <form method="post" action="{{ url_for('profile.add_watched', tmdb_id=movie.tmdb_id) }}">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button type="submit">✓ Mark as watched</button>
+    </form>
+    <p class="watched-hint">Watched movies are saved to your profile and won't be suggested again.</p>
+{% else %}
+    <p class="watched-hint">
+        <a href="{{ url_for('auth.login', next=request.path) }}">Log in</a> to save this to your watched list.
+    </p>
+{% endif %}
+</div>
