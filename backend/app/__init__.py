@@ -24,10 +24,12 @@ def create_app(test_config: dict | None = None) -> Flask:
     from .movies.routes import bp as movies_bp  # pylint: disable=C0415
     from .profile.routes import bp as profile_bp  # pylint: disable=C0415
     from .sessions.routes import bp as rooms_bp  # pylint: disable=C0415
+    from .sessions.single_routes import bp as single_bp  # pylint: disable=C0415
 
     app.register_blueprint(routes.bp)
     app.register_blueprint(accounts.bp)
     app.register_blueprint(movies_bp)
     app.register_blueprint(profile_bp)
     app.register_blueprint(rooms_bp)
+    app.register_blueprint(single_bp)
     return app
