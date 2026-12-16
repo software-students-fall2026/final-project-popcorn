@@ -8,7 +8,7 @@
 - **Singleplayer** uses a winner-stays format. Your pick faces a new challenger each round. After 20 rounds, the last movie standing is your recommendation.
 - **Multiplayer** lets a host create a room and share a link. The goal is to recommend one movie based on everyone's choices.
 
-> **Current progress** · You can try genre selection and multiplayer lobbies on `main`. The full voting and results flow is still being connected to the frontend.
+**Try it live:** [http://164.90.128.56](http://164.90.128.56)
 
 [Quick start](#quick-start) · [Configuration](#configuration) · [Tests](#tests) · [Deployment](#deployment) · [Team](#team) · [Gameplay](#gameplay)
 
@@ -67,8 +67,9 @@ Open **[Popcorn at localhost:8000](http://localhost:8000)**. No starter data imp
 
 ### 4. Try it out
 
-- Open [Singleplayer](http://localhost:8000/single/start), select at least one genre and submit the form to confirm your selection.
+- Open [Singleplayer](http://localhost:8000/single/start), select at least one genre and pick between two movies for 20 rounds. The last movie standing is your recommendation.
 - Open [Multiplayer](http://localhost:8000/multi/start), enter your name and a room name, choose genres and create a room. Open the invitation link in a private window to try joining as a second player. A link containing `localhost` works only on the same computer. Each player's winning movie is added to a final shortlist, and the host chooses the movie for the group.
+- [Sign up](http://localhost:8000/register) to keep a watched list on your [profile](http://localhost:8000/profile). Movies you mark as watched won't be suggested to you again.
 
 Stop the app with `docker compose down`. MongoDB keeps its data in the `mongo-data` volume between runs.
 
