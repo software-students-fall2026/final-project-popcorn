@@ -488,6 +488,7 @@ progress {
 
     .matchup .movie-title,
     .matchup .movie-rating,
+    .matchup .movie-overview,
     .matchup .choice button {
         grid-column: 1;
         margin-right: 10px;
