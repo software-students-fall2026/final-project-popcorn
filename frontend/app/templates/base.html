@@ -10,10 +10,18 @@
   </head>
   <body>
     <nav>
-      {# "/" is the home page Risha is building. #}
       <a href="/">Home</a>
-      {# TODO: Profile page (just a link, no logic yet) #}
       <a href="/profile" class="nav-profile">Profile</a>
+      {% if current_username %}
+        <span class="nav-user">{{ current_username }}</span>
+        <form method="post" action="/logout" class="nav-logout">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button type="submit">Log out</button>
+        </form>
+      {% else %}
+        <a href="/login?next={{ request.path }}">Log in</a>
+        <a href="/register?next={{ request.path }}">Sign up</a>
+      {% endif %}
     </nav>
     <main>{% block content %}{% endblock %}</main>
     {# Required by TMDB's API terms of use. #}

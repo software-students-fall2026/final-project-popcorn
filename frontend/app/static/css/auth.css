@@ -1,0 +1,27 @@
+.auth {
+    max-width: 320px;
+    margin: 40px auto;
+    padding: 0 20px;
+}
+
+.auth label {
+    display: block;
+    margin-bottom: 14px;
+}
+
+.auth input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 8px;
+}
+
+.auth .hint {
+    color: #666;
+    font-size: 0.85rem;
+}
+
+.auth button {
+    padding: 8px 16px;
+}
