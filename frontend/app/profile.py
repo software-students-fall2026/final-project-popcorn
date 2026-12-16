@@ -3,7 +3,7 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from . import api_client
-from .auth_state import login_redirect, login_required
+from .auth_state import login_redirect, login_required, safe_next
 
 bp = Blueprint("profile", __name__, url_prefix="/profile")
 
@@ -16,10 +16,7 @@ def not_signed_in(_error):
 
 def _back(default):
     """Return to the page that sent the form, if it's one of ours."""
-    target = request.form.get("next", "")
-    if target.startswith("/") and not target.startswith("//"):
-        return redirect(target)
-    return redirect(default)
+    return redirect(safe_next(request.form.get("next"), default))
 
 
 @bp.get("")

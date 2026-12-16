@@ -5,12 +5,14 @@ the backend's ``/auth/login`` or ``/auth/register`` response, and the logout
 route should call ``sign_out()``. Everything else reads the state from here.
 """
 
+import secrets
 from functools import wraps
 
 from flask import redirect, request, session
 
 TOKEN_KEY = "token"
 USERNAME_KEY = "username"
+CSRF_KEY = "csrf"
 LOGIN_URL = "/login"
 
 
@@ -51,3 +53,26 @@ def login_required(view):
         return view(*args, **kwargs)
 
     return wrapper
+
+
+def safe_next(target, default="/"):
+    """Return ``target`` if it's a path on this site, otherwise ``default``.
+
+    Stops ``?next=`` links from sending users to other websites.
+    """
+    if target and target.startswith("/") and not target.startswith("//"):
+        return target
+    return default
+
+
+def csrf_token():
+    """Return this browser's form token, creating it on first use."""
+    if CSRF_KEY not in session:
+        session[CSRF_KEY] = secrets.token_urlsafe(32)
+    return session[CSRF_KEY]
+
+
+def csrf_valid(submitted):
+    """Whether a submitted form token matches this browser's token."""
+    expected = session.get(CSRF_KEY)
+    return bool(expected) and secrets.compare_digest(str(submitted or ""), expected)
