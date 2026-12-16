@@ -7,10 +7,6 @@
 
 {% block content %}
 <section class="profile">
-  {% for category, message in get_flashed_messages(with_categories=true) %}
-    <p class="flash {{ 'flash-error' if category == 'error' else '' }}" role="status">{{ message }}</p>
-  {% endfor %}
-
   {% if error %}
     <p class="flash flash-error" role="alert">{{ error }}</p>
   {% else %}
