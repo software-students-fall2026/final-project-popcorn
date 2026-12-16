@@ -1,27 +1,28 @@
 .auth {
-    max-width: 320px;
+    max-width: 360px;
     margin: 40px auto;
-    padding: 0 20px;
+    padding: 32px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
 }
 
-.auth label {
-    display: block;
-    margin-bottom: 14px;
+.auth h1 {
+    margin-top: 0;
 }
 
 .auth input {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
+    max-width: none;
     margin-top: 4px;
-    padding: 8px;
+    font-weight: 400;
 }
 
 .auth .hint {
-    color: #666;
+    color: var(--muted);
     font-size: 0.85rem;
 }
 
 .auth button {
-    padding: 8px 16px;
+    width: 100%;
+    margin: 4px 0 12px;
 }

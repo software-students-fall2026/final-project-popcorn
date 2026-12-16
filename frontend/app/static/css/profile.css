@@ -1,7 +1,8 @@
+/* The profile section is the page itself, not a card. */
 .profile {
-    max-width: 1000px;
-    margin: 0 auto;
-    padding: 0 20px 40px;
+    padding: 0;
+    background: none;
+    border: none;
 }
 
 .profile-header {
@@ -9,24 +10,12 @@
 }
 
 .profile-header h1 {
-    margin: 0;
+    margin-bottom: 0;
 }
 
 .profile-count {
     margin: 4px 0 0;
-    color: #666;
-}
-
-.flash {
-    padding: 10px 14px;
-    border-radius: 6px;
-    background: #e7f6ec;
-    color: #1d5b33;
-}
-
-.flash-error {
-    background: #fdecea;
-    color: #8a1f17;
+    color: var(--muted);
 }
 
 .movie-grid {
@@ -37,16 +26,7 @@
     list-style: none;
 }
 
-.movie-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: 8px;
-    background: #fff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
-}
-
-.movie-card img,
+.movie-grid .movie-card img,
 .poster-missing {
     width: 100%;
     aspect-ratio: 2 / 3;
@@ -57,9 +37,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
     padding: 10px;
-    background: #0d253f;
-    color: #fff;
+    background: var(--navy-light);
+    color: var(--navy);
+    font-weight: 600;
     text-align: center;
 }
 
@@ -67,7 +49,7 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    padding: 10px;
+    padding: 10px 12px 12px;
 }
 
 .movie-info h2 {
@@ -77,24 +59,33 @@
 
 .movie-meta {
     margin: 4px 0 10px;
-    color: #666;
+    color: var(--muted);
     font-size: 0.85rem;
 }
 
-.remove-button {
+.movie-info form {
     margin-top: auto;
+}
+
+.remove-button {
+    width: 100%;
     padding: 6px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    background: none;
-    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--white);
+    color: var(--text);
+    font-weight: 400;
 }
 
 .remove-button:hover {
-    border-color: #8a1f17;
-    color: #8a1f17;
+    border-color: var(--error-text);
+    color: var(--error-text);
+    opacity: 1;
 }
 
 .empty {
-    color: #666;
+    padding: 24px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--muted);
 }
