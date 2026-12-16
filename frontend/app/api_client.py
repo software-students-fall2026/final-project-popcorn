@@ -86,6 +86,37 @@ def _request(method, path, json=None, extra_headers=None):
     return response.json()
 
 
+def authenticate(action, username, password):
+    """Log in or register; return the backend's ``{"account", "token"}`` body.
+
+    ``action`` is ``"login"`` or ``"register"``. Rejected credentials raise
+    BackendError with the backend's message (e.g. "Username already taken").
+    """
+    if action not in ("login", "register"):
+        raise ValueError(f"Unknown auth action: {action!r}")
+    url = f"{current_app.config['BACKEND_URL']}/auth/{action}"
+    try:
+        response = requests.post(
+            url,
+            json={"username": username, "password": password},
+            timeout=TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as error:
+        raise BackendError(str(error)) from error
+    if response.status_code >= 400:
+        raise BackendError(
+            f"Backend returned HTTP {response.status_code}",
+            status_code=response.status_code,
+            message=_error_message(response),
+        )
+    return response.json()
+
+
+def logout():
+    """End the signed-in user's backend session."""
+    _request("POST", "/auth/logout")
+
+
 def get_profile():
     """Return ``{"account", "watched", "watched_count"}`` for the signed-in user."""
     return _request("GET", "/profile")

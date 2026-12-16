@@ -22,9 +22,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     from . import multiplayer  # pylint: disable=import-outside-toplevel
     from . import single  # pylint: disable=import-outside-toplevel
     from . import profile  # pylint: disable=import-outside-toplevel
+    from .auth import auth  # pylint: disable=import-outside-toplevel
 
     app.register_blueprint(routes.bp)
     app.register_blueprint(multiplayer.bp)
     app.register_blueprint(single.bp)
     app.register_blueprint(profile.bp)
+    app.register_blueprint(auth)
     return app

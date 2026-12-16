@@ -1,68 +1,90 @@
 """Login, sign up and logout for Popcorn."""
 
-import os
-import secrets
+from flask import Blueprint, redirect, render_template, request
 
-import requests
-from flask import Blueprint, current_app, redirect, render_template, request, session
+from . import api_client, auth_state
 
-auth = Blueprint("auth", __name__, template_folder="templates")
+auth = Blueprint("auth", __name__)
+
+TITLES = {"login": "Log in", "register": "Sign up"}
+
+
+@auth.app_context_processor
+def inject_auth():
+    """Make the signed-in user and form token available to every template."""
+    return {
+        "current_username": auth_state.get_username(),
+        "csrf_token": auth_state.csrf_token,
+    }
+
+
+def _account_form(action):
+    """Show and handle the login or sign-up form."""
+    next_url = auth_state.safe_next(request.values.get("next"))
+    if auth_state.get_token():
+        return redirect(next_url)
+
+    error = None
+    username = ""
+    status = 200
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        if not auth_state.csrf_valid(request.form.get("csrf")):
+            error, status = "Your form expired. Please try again.", 400
+        else:
+            try:
+                body = api_client.authenticate(
+                    action, username, request.form.get("password", "")
+                )
+            except api_client.BackendError as exc:
+                if exc.status_code is None:
+                    error, status = "Could not reach Popcorn. Please try again.", 503
+                else:
+                    error = exc.message or "Please try again."
+                    status = exc.status_code
+            else:
+                auth_state.sign_in(body["token"], body["account"]["username"])
+                return redirect(next_url)
+
+    return (
+        render_template(
+            "auth.html",
+            page=action,
+            title=TITLES[action],
+            error=error,
+            username=username,
+            next_url=next_url,
+        ),
+        status,
+    )
 
 
 @auth.route("/login", methods=["GET", "POST"])
+def login():
+    """Log in to an existing account."""
+    return _account_form("login")
+
+
 @auth.route("/register", methods=["GET", "POST"])
-@auth.route("/account")
-@auth.route("/logout", methods=["POST"])
-def account():
-    """Show the form or send it to the backend."""
-    page = request.path.strip("/")
-    backend = current_app.config.get("BACKEND_URL") or os.getenv(
-        "BACKEND_URL", "http://localhost:5001"
-    )
-    csrf = session.setdefault("csrf", secrets.token_urlsafe(32))
-    error = ""
-    username = ""
+def register():
+    """Create an account and log in."""
+    return _account_form("register")
 
-    if request.method == "POST" and request.form.get("csrf") != csrf:
-        return "Please refresh the page and try again.", 400
 
+@auth.post("/logout")
+def logout():
+    """Log out here and on the backend."""
+    if not auth_state.csrf_valid(request.form.get("csrf")):
+        return redirect("/")
     try:
-        if page in ("account", "logout"):
-            if "token" not in session:
-                return redirect("/login")
+        api_client.logout()
+    except api_client.BackendError:
+        pass  # signing out locally is what matters; the token expires anyway
+    auth_state.sign_out()
+    return redirect("/")
 
-            headers = {"Authorization": "Bearer " + session["token"]}
-            if page == "logout":
-                response = requests.post(
-                    backend + "/auth/logout", headers=headers, timeout=5
-                )
-            else:
-                response = requests.get(
-                    backend + "/auth/me", headers=headers, timeout=5
-                )
 
-            if response.status_code == 401 or (page == "logout" and response.ok):
-                session.pop("token", None)
-                session.pop("csrf", None)
-                return redirect("/login")
-
-            response.raise_for_status()
-            username = response.json()["username"]
-
-        elif request.method == "POST":
-            data = {
-                "username": request.form["username"],
-                "password": request.form["password"],
-            }
-            response = requests.post(backend + "/auth/" + page, json=data, timeout=5)
-            if response.ok:
-                session["token"] = response.json()["token"]
-                return redirect("/account")
-            error = response.json().get("error", "Please try again.")
-
-    except requests.RequestException:
-        error = "Could not reach Popcorn. Please try again."
-
-    return render_template(
-        "auth.html", page=page, csrf=csrf, error=error, username=username
-    )
+@auth.get("/account")
+def account():
+    """Old account page; the profile page replaced it."""
+    return redirect("/profile")
