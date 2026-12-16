@@ -239,3 +239,74 @@ def get_final_result(join_code):
     "total_participants"}``.
     """
     return _room_request("GET", f"/rooms/{join_code}/result")["result"]
+
+
+# ---------------------------------------------------------------------------
+# Singleplayer sessions (backend: app/sessions/single_routes.py)
+#
+# A session looks like:
+#   {
+#       "session_id": "a1b2c3d4e5f6a7b8",
+#       "mode": "single",
+#       "genre_ids": [35],
+#       "completed": False,
+#       "matchup": {"round", "rounds_completed", "total_rounds", "completed",
+#                   "movies": [movie, movie]},      # while playing
+#       "result": {"winner", "rounds_completed", "movies_considered",
+#                  "eliminated_ids"},               # once completed
+#   }
+# ---------------------------------------------------------------------------
+
+
+class SessionError(BackendError):
+    """The backend refused a singleplayer request; ``message`` says why."""
+
+
+class SessionNotFound(SessionError):
+    """No singleplayer session has that id."""
+
+
+class SessionConflict(SessionError):
+    """That round was already played, or the game is already over."""
+
+
+_SESSION_ERRORS = {400: SessionError, 404: SessionNotFound, 409: SessionConflict}
+
+
+def _session_request(method, path, json=None):
+    """Call a ``/sessions`` route, turning refusals into session errors."""
+    try:
+        return _request(method, path, json=json)
+    except BackendError as error:
+        session_error = _SESSION_ERRORS.get(error.status_code)
+        if session_error is None:
+            raise
+        raise session_error(
+            str(error), status_code=error.status_code, message=error.message
+        ) from error
+
+
+def create_single_session(genre_ids):
+    """Start a singleplayer game. Returns the session with its first matchup."""
+    return _session_request("POST", "/sessions", json={"genre_ids": genre_ids})
+
+
+def get_single_session(session_id):
+    """Return a session: its current matchup, or its result once finished.
+
+    Raises ``SessionNotFound``.
+    """
+    return _session_request("GET", f"/sessions/{session_id}")
+
+
+def vote_single(session_id, movie_id, round_number):
+    """Pick one of the two movies. Returns the session with the next matchup
+    or, after the last round, the result.
+
+    Raises ``SessionConflict`` if the round was already played.
+    """
+    return _session_request(
+        "POST",
+        f"/sessions/{session_id}/vote",
+        json={"movie_id": movie_id, "round": round_number},
+    )

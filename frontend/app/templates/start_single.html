@@ -2,12 +2,7 @@
 {% block title %}Start singleplayer · Popcorn{% endblock %}
  
 {% block content %}
-{% if created %}
-    {# Temporary confirmation until the this-or-that page exists. #}
-    <h1>Ready to pick!</h1>
-    <p>Genres: {{ picked_names | join(", ") }}</p>
- 
-{% else %}
+
     <h1>Start singleplayer</h1>
  
 {% if error %}
@@ -28,5 +23,4 @@
  
     <button type="submit">Start picking</button>
 </form>
-{% endif %}
 {% endblock %}
