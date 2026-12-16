@@ -186,6 +186,32 @@ def start_room(join_code, player_key):
     return body["room"]
 
 
+def get_matchup(join_code, player_key):
+    """This player's current two movies.
+
+    Returns ``{"round", "rounds_completed", "total_rounds", "completed",
+    "movies": [movie, movie]}`` (``movies`` is empty once they've finished).
+    """
+    return _room_request("GET", f"/rooms/{join_code}/matchup", player_key=player_key)[
+        "matchup"
+    ]
+
+
+def vote(join_code, player_key, movie_id, round_number):
+    """Pick one of this player's two movies.
+
+    Returns ``(room, next_matchup)``. Raises ``RoomClosed`` if that round was
+    already played (e.g. a double-click) or the player has finished.
+    """
+    body = _room_request(
+        "POST",
+        f"/rooms/{join_code}/vote",
+        json={"movie_id": movie_id, "round": round_number},
+        player_key=player_key,
+    )
+    return body["room"], body["matchup"]
+
+
 def get_candidates(join_code):
     """Everyone's winning movies once all players are done.
 

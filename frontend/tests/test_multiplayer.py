@@ -1,4 +1,4 @@
-"""Tests for the multiplayer pages: start, lobby, join, waiting, pick, result."""
+"""Tests for the multiplayer pages: start, lobby, join, play, waiting, pick, result."""
 
 import pytest
 
@@ -31,6 +31,7 @@ class FakeRooms:
             "total_participants": 3,
         }
         self.final = None
+        self.rounds = {}  # rounds played, by player key
 
     def _new_id(self):
         self.count += 1
@@ -76,6 +77,35 @@ class FakeRooms:
         room["status"] = "playing"
         return room
 
+    def get_matchup(self, join_code, player_key):
+        """Same as api_client.get_matchup; every round is Paddington vs Shrek."""
+        room = self.get_room(join_code)
+        if room["status"] == "lobby":
+            raise api_client.RoomClosed("not started", status_code=409)
+        if not player_key or not player_key.startswith("key-"):
+            raise api_client.RoomError("x", status_code=403, message="No key")
+        played = self.rounds.get(player_key, 0)
+        return {
+            "round": min(played + 1, 20),
+            "rounds_completed": played,
+            "total_rounds": 20,
+            "completed": played >= 20,
+            "movies": [] if played >= 20 else [PADDINGTON, SHREK],
+        }
+
+    def vote(self, join_code, player_key, movie_id, round_number):
+        """Same as api_client.vote."""
+        matchup = self.get_matchup(join_code, player_key)
+        if matchup["completed"] or round_number != matchup["round"]:
+            raise api_client.RoomClosed("already played", status_code=409)
+        if movie_id not in (PADDINGTON["tmdb_id"], SHREK["tmdb_id"]):
+            raise api_client.RoomError(
+                "x", status_code=400, message="Pick one of the two movies"
+            )
+        self.rounds[player_key] = matchup["round"]
+        room = self.get_room(join_code)
+        return room, self.get_matchup(join_code, player_key)
+
     def get_candidates(self, join_code):
         """Same as api_client.get_candidates."""
         self.get_room(join_code)
@@ -111,6 +141,8 @@ ROOM_CALLS = (
     "get_room",
     "join_room",
     "start_room",
+    "get_matchup",
+    "vote",
     "get_candidates",
     "select_movie",
     "get_final_result",
@@ -349,14 +381,17 @@ def test_join_when_backend_is_down(guest, room_code, monkeypatch):
 
 
 def test_host_starts_game(client, room_code):
-    """The host's Start button starts the game."""
+    """The host's Start button starts the game and takes them to round 1."""
     response = client.post(f"/multi/{room_code}/start")
-    assert response.headers["Location"].endswith(f"/multi/{room_code}")
+    assert response.headers["Location"].endswith(f"/multi/{room_code}/play")
 
-    lobby = client.get(f"/multi/{room_code}")
-    assert b"The game has started!" in lobby.data
-    assert b"Start game" not in lobby.data
-    assert b'http-equiv="refresh"' not in lobby.data
+
+def test_lobby_sends_everyone_in_once_started(client, guest, room_code):
+    """Once the host starts, the lobby (which keeps refreshing) sends guests in."""
+    guest.post(f"/multi/{room_code}/join", data={"name": "Sam"})
+    client.post(f"/multi/{room_code}/start")
+    response = guest.get(f"/multi/{room_code}")
+    assert response.headers["Location"].endswith(f"/multi/{room_code}/play")
 
 
 def test_double_click_start_is_harmless(client, room_code):
@@ -572,7 +607,7 @@ def test_guest_cannot_pick(guest, selecting_room):
 
 
 @pytest.mark.parametrize(
-    "status, page", [("lobby", ""), ("playing", "/waiting"), ("done", "/result")]
+    "status, page", [("lobby", ""), ("playing", "/play"), ("done", "/result")]
 )
 def test_pick_page_follows_the_room(client, playing_room, status, page):
     """Opening the pick page at the wrong time sends you to the right page."""
@@ -636,3 +671,136 @@ def test_result_before_pick_goes_to_pick(client, selecting_room):
 def test_result_unknown_code_is_404(client):
     """A made-up code shows the not-found page."""
     assert client.get("/multi/NOPE99/result").status_code == 404
+
+
+# --- This-or-that -------------------------------------------------------------
+
+
+@pytest.fixture(name="started_code")
+def fixture_started_code(client, guest, room_code):
+    """A started room with host Alex (``client``) and Sam (``guest``)."""
+    guest.post(f"/multi/{room_code}/join", data={"name": "Sam"})
+    client.post(f"/multi/{room_code}/start")
+    return room_code
+
+
+def _pick(player, code, movie_id, round_number):
+    """Send one pick the way the page's form does."""
+    return player.post(
+        f"/multi/{code}/play",
+        data={"movie_id": str(movie_id), "round": str(round_number)},
+    )
+
+
+def test_play_shows_two_movies_and_the_round(client, started_code):
+    """Round 1 shows both movies, the round counter and pick buttons."""
+    response = client.get(f"/multi/{started_code}/play")
+    assert response.status_code == 200
+    page = response.data
+    assert b"<h1>Movie night</h1>" in page
+    assert b"Round 1 of 20" in page
+    assert b'<progress value="0" max="20"' in page
+    assert b"Paddington 2" in page and b"Shrek" in page
+    assert b"Pick Paddington 2" in page and b"Pick Shrek" in page
+    assert page.count(b'name="round" value="1"') == 2
+    assert b'value="346648"' in page and b'value="808"' in page
+    assert b'action="/multi/K7Q2MX/play"' in page
+
+
+def test_picking_moves_to_next_round(client, started_code, rooms):
+    """A pick is sent to the backend, then the next round shows."""
+    response = _pick(client, started_code, 808, 1)
+    assert response.headers["Location"].endswith(f"/multi/{started_code}/play")
+    assert rooms.rounds == {"key-p1": 1}
+    assert b"Round 2 of 20" in client.get(f"/multi/{started_code}/play").data
+
+
+def test_each_player_has_their_own_rounds(client, guest, started_code):
+    """One player's picks don't move anyone else forward."""
+    _pick(client, started_code, 808, 1)
+    assert b"Round 1 of 20" in guest.get(f"/multi/{started_code}/play").data
+
+
+def test_double_click_counts_once(client, started_code, rooms):
+    """A second pick for the same round is ignored; you see your real round."""
+    _pick(client, started_code, 808, 1)
+    response = _pick(client, started_code, 346648, 1)
+    assert response.headers["Location"].endswith(f"/multi/{started_code}/play")
+    assert rooms.rounds == {"key-p1": 1}
+
+
+def test_last_pick_goes_to_waiting(client, started_code, rooms):
+    """After round 20 the player goes to the waiting page."""
+    rooms.rounds["key-p1"] = 19
+    response = _pick(client, started_code, 808, 20)
+    assert response.headers["Location"].endswith(f"/multi/{started_code}/waiting")
+
+
+def test_finished_player_opening_play_goes_to_waiting(client, started_code, rooms):
+    """Someone who's done can't play more rounds."""
+    rooms.rounds["key-p1"] = 20
+    response = client.get(f"/multi/{started_code}/play")
+    assert response.headers["Location"].endswith(f"/multi/{started_code}/waiting")
+
+
+def test_pick_refused_shows_reason(client, started_code):
+    """A pick the backend refuses shows its reason and the same round."""
+    response = _pick(client, started_code, 1, 1)
+    assert response.status_code == 200
+    assert b"Pick one of the two movies" in response.data
+    assert b"Round 1 of 20" in response.data
+
+
+def test_pick_refused_without_reason(client, started_code, monkeypatch):
+    """A refusal with no reason shows the general message."""
+    monkeypatch.setattr(
+        api_client, "vote", _raise(api_client.RoomError("x", status_code=400))
+    )
+    response = _pick(client, started_code, 808, 1)
+    assert b"Something went wrong" in response.data
+
+
+def test_play_without_saved_key(client, started_code):
+    """If this browser lost its player key, it can't play."""
+    with client.session_transaction() as sess:
+        sess["player_keys"] = {}
+    assert client.get(f"/multi/{started_code}/play").status_code == 403
+
+
+@pytest.mark.parametrize(
+    "status, page",
+    [("lobby", ""), ("selecting", "/pick"), ("done", "/result")],
+)
+def test_play_follows_the_room(client, room_code, rooms, status, page):
+    """Opening the play page at the wrong time sends you to the right page."""
+    rooms.rooms[room_code]["status"] = status
+    response = client.get(f"/multi/{room_code}/play")
+    assert response.headers["Location"].endswith(f"/multi/{room_code}{page}")
+
+
+def test_play_sends_strangers_to_join(app, started_code):
+    """People who aren't in the room are sent to the join page."""
+    response = app.test_client().get(f"/multi/{started_code}/play")
+    assert response.headers["Location"].endswith(f"/multi/{started_code}/join")
+
+
+def test_play_unknown_code_is_404(client):
+    """A made-up code shows the not-found page."""
+    assert client.get("/multi/NOPE99/play").status_code == 404
+
+
+def test_waiting_links_back_to_unfinished_rounds(client, playing_room):
+    """A player who opens the waiting page early can get back to their rounds."""
+    playing_room["participants"][0]["finished"] = False
+    response = client.get(f"/multi/{playing_room['join_code']}/waiting")
+    assert b"Back to your rounds" in response.data
+    assert f"/multi/{playing_room['join_code']}/play".encode() in response.data
+
+
+def test_full_game_through_the_pages(client, guest, started_code, rooms):
+    """Both players click through all 20 rounds and end up waiting."""
+    for player, key in ((client, "key-p1"), (guest, "key-p2")):
+        for round_number in range(1, 21):
+            response = _pick(player, started_code, 346648, round_number)
+        assert response.headers["Location"].endswith("/waiting")
+        assert rooms.rounds[key] == 20

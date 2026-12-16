@@ -90,6 +90,30 @@ def test_start_room(app, backend):
     assert backend.headers["X-Player-Key"] == "secret"
 
 
+def test_get_matchup(app, backend):
+    """get_matchup asks for this player's round with their key."""
+    matchup = {"round": 1, "total_rounds": 20, "completed": False, "movies": []}
+    backend.reply = reply(200, {"matchup": matchup})
+    with app.test_request_context():
+        assert api_client.get_matchup("K7Q2MX", "secret") == matchup
+    assert backend.sent[-1] == ("GET", "/rooms/K7Q2MX/matchup", None)
+    assert backend.headers["X-Player-Key"] == "secret"
+
+
+def test_vote(app, backend):
+    """vote sends the pick and round with the player's key."""
+    matchup = {"round": 2, "completed": False}
+    backend.reply = reply(200, {"room": ROOM, "matchup": matchup})
+    with app.test_request_context():
+        assert api_client.vote("K7Q2MX", "secret", 808, 1) == (ROOM, matchup)
+    assert backend.sent[-1] == (
+        "POST",
+        "/rooms/K7Q2MX/vote",
+        {"movie_id": 808, "round": 1},
+    )
+    assert backend.headers["X-Player-Key"] == "secret"
+
+
 def test_get_candidates(app, backend):
     """get_candidates returns the backend's shortlist as is."""
     shortlist = {"candidates": [], "total_participants": 2}

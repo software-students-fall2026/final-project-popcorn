@@ -13,6 +13,7 @@
   <h2>You're done!</h2>
 {% else %}
   <h2>Still picking…</h2>
+  <p><a href="{{ url_for('multi.play', join_code=room.join_code) }}">Back to your rounds</a></p>
 {% endif %}
 {% set noun = "person" if still_playing == 1 else "people" %}
 <p>Waiting on {{ still_playing }} more {{ noun }} to finish.</p>
